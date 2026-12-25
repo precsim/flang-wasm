@@ -37,6 +37,7 @@ RUN apt-get update && apt-get -y install --no-install-recommends ca-certificates
     sudo \
     tzdata \
     unzip \
+    xz-utils \
     wget
 
 # Install emsdk
@@ -49,14 +50,16 @@ RUN ./emsdk install "${EMSCRIPTEN_VERSION}" && \
 # Build LLVM flang
 COPY Makefile /root/flang-wasm/Makefile
 COPY patches/ /root/flang-wasm/patches/
-RUN . /opt/emsdk/emsdk_env.sh && \
+RUN . /opt/emsdk/emsdk_env.sh && unset EM_CONFIG && \
+    export EM_CACHE=/root/.emscripten_cache && mkdir -p "$EM_CACHE" && \
     cd /root/flang-wasm && \
     make PREFIX="/opt/flang" FLANG_WASM_CMAKE_VARS="-DCMAKE_C_COMPILER=clang \
         -DCMAKE_CXX_COMPILER=clang++ -DLLVM_USE_LINKER=lld -DCMAKE_CXX_FLAGS=-DFLANG_WASM32_ABI" && \
     make PREFIX="/opt/flang" install
 
 # Clean up
-RUN . /opt/emsdk/emsdk_env.sh && emcc --clear-cache
+RUN . /opt/emsdk/emsdk_env.sh && unset EM_CONFIG && \
+    export EM_CACHE=/root/.emscripten_cache && emcc --clear-cache
 RUN rm -rf /root/flang-wasm /opt/emsdk/downloads/*
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
