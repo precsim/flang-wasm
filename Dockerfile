@@ -48,6 +48,7 @@ RUN ./emsdk install "${EMSCRIPTEN_VERSION}" && \
 
 # Build LLVM flang
 COPY Makefile /root/flang-wasm/Makefile
+COPY patches/ /root/flang-wasm/patches/
 RUN . /opt/emsdk/emsdk_env.sh && \
     cd /root/flang-wasm && \
     make PREFIX="/opt/flang" FLANG_WASM_CMAKE_VARS="-DCMAKE_C_COMPILER=clang \

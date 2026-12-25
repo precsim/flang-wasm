@@ -8,6 +8,7 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - 'toolchain.lock.json'
+      - 'patches/**'
       - 'scripts/**'
       - 'test/**'
       - '.github/workflows/test.yml'

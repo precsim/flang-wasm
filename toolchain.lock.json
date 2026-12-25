@@ -2,6 +2,12 @@
   "schema_version": 1,
   "llvm_repository": "https://github.com/r-wasm/llvm-project.git",
   "llvm_revision": "c2d615152b29ddd6efab74ed8be773078d3f9595",
+  "patches": [
+    {
+      "path": "patches/0001-wasm32-iso-c-binding-abi.patch",
+      "sha256": "a6fead3006f059bdc68c79df6c732b456997ab41e3575e49aaa6c2a35dc38387"
+    }
+  ],
   "emscripten_version": "5.0.7",
   "emsdk_manager_revision": "8a318c8b9a41a21936328f0fdff3498d46b7b518",
   "nixpkgs_revision": "d2459b10f99a84d4807eb2be29a0bb2ff2330323",

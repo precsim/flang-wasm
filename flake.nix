@@ -34,10 +34,13 @@
             pkgs = import nixpkgs { inherit system; };
             inherit system;
 
-            flang-source = nixpkgs.legacyPackages.${system}.fetchgit {
-              url = "https://github.com/r-wasm/llvm-project";
-              rev = llvmRevision;
-              hash = "sha256-JUcyNRL+yVw5n3HqPdFFEQFB7VnV9vyaziN57dd8h+w=";
+            flang-source = pkgs.applyPatches {
+              src = pkgs.fetchgit {
+                url = "https://github.com/r-wasm/llvm-project";
+                rev = llvmRevision;
+                hash = "sha256-JUcyNRL+yVw5n3HqPdFFEQFB7VnV9vyaziN57dd8h+w=";
+              };
+              patches = [ ./patches/0001-wasm32-iso-c-binding-abi.patch ];
             };
           });
 

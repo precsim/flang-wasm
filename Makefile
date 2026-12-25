@@ -50,6 +50,11 @@ download:
 	  test "$$actual" = "$(LLVM_SOURCE_REVISION)" || { \
 	    echo "LLVM source revision $$actual does not match $(LLVM_SOURCE_REVISION)" >&2; exit 1; }; \
 	fi
+	@if ! grep -q 'c_size_t = c_int32_t' "$(SOURCE)/flang-rt/lib/runtime/iso_c_binding.f90" || \
+	   ! grep -q 'c_unsigned_long = c_uint32_t' "$(SOURCE)/flang-rt/lib/runtime/iso_c_binding.f90"; then \
+	  git -C "$(SOURCE)" apply --check --ignore-whitespace "$(ROOT)/patches/0001-wasm32-iso-c-binding-abi.patch"; \
+	  git -C "$(SOURCE)" apply --ignore-whitespace "$(ROOT)/patches/0001-wasm32-iso-c-binding-abi.patch"; \
+	fi
 
 verify-inputs:
 	@command -v emcc >/dev/null

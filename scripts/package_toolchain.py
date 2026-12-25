@@ -74,6 +74,15 @@ def main() -> None:
     if lock["target_triple"] != args.target:
         raise SystemExit("requested target does not match toolchain.lock.json")
 
+    repository_root = pathlib.Path(__file__).resolve().parent.parent
+    source_patches = []
+    for patch in lock["patches"]:
+        patch_path = repository_root / patch["path"]
+        actual_hash = sha256(patch_path)
+        if actual_hash != patch["sha256"]:
+            raise SystemExit(f"source patch checksum mismatch: {patch_path}")
+        source_patches.append({"path": patch["path"], "sha256": actual_hash})
+
     output.mkdir(parents=True, exist_ok=True)
     archive_name = "flang-wasm-linux-x86_64.tar.zst"
     archive = output / archive_name
@@ -97,6 +106,7 @@ def main() -> None:
                 "repository": lock["llvm_repository"],
                 "commit": args.llvm_revision,
             },
+            "source_patches": source_patches,
             "emscripten_sdk_version": args.emscripten_version,
             "emsdk_manager_revision": lock["emsdk_manager_revision"],
             "target_triple": args.target,

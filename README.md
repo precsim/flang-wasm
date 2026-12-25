@@ -18,6 +18,11 @@ it does not follow the moving `wasm` branch. The Nix flake uses the same LLVM
 revision and the checked-in `flake.lock` pins nixpkgs. Both builds require
 Emscripten 5.0.7 and target `wasm32-unknown-emscripten`.
 
+The checked-in wasm32 ABI patch specializes `iso_c_binding` for Emscripten's
+ILP32 data model (`long`, `size_t`, and pointer-sized kinds). Make applies
+the patch idempotently and Nix applies the same patch with `applyPatches`; its
+SHA-256 is recorded in the toolchain lock and release manifest.
+
 On Ubuntu 24.04, install Clang/LLD 18, CMake, Ninja, Git, libxml2, zlib, Python,
 and zstd, then activate Emscripten 5.0.7. Build and qualify the package with:
 
