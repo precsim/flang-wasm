@@ -16,6 +16,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  nix-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install pinned Nix build environment
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544
+
+      - name: Resolve the pinned Nixpkgs source tree
+        run: nix flake lock
+
+      - name: Build the pinned Nix package
+        run: nix build --print-build-logs
+
+      - name: Upload resolved Nix lock for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: resolved-flake-lock-${{ github.sha }}
+          path: flake.lock
+          if-no-files-found: error
+
   build-and-qualify:
     runs-on: ubuntu-24.04
     container:
@@ -24,10 +48,11 @@ jobs:
     steps:
       - name: Install checkout and build prerequisites
         run: |
+          echo 'APT::Snapshot "20261214T000000Z";' > /etc/apt/apt.conf.d/50snapshot
           apt-get update
           apt-get install -y --no-install-recommends \
-            git ca-certificates curl clang lld cmake ninja-build \
-            libxml2-dev zlib1g-dev python3 zstd
+            git ca-certificates curl clang lld cmake ninja-build make \
+            libxml2-dev zlib1g-dev python3 zstd unzip
 
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -89,7 +114,7 @@ jobs:
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/flang-wasm-v')
-    needs: build-and-qualify
+    needs: [build-and-qualify, nix-build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

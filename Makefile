@@ -28,6 +28,11 @@ all: verify-inputs flang wasm-runtime
 # exact commit into SOURCE and reject an existing checkout at another revision.
 download:
 	@if [ -d "$(SOURCE)/.git" ]; then \
+	  if git -C "$(SOURCE)" remote get-url origin >/dev/null 2>&1; then \
+	    git -C "$(SOURCE)" remote set-url origin "$(LLVM_REPOSITORY)"; \
+	  else \
+	    git -C "$(SOURCE)" remote add origin "$(LLVM_REPOSITORY)"; \
+	  fi; \
 	  actual=$$(git -C "$(SOURCE)" rev-parse HEAD); \
 	  if [ "$$actual" != "$(LLVM_SOURCE_REVISION)" ]; then \
 	    git -C "$(SOURCE)" fetch --depth=1 origin "$(LLVM_SOURCE_REVISION)"; \
@@ -39,6 +44,11 @@ download:
 	  git -C "$(SOURCE)" remote add origin "$(LLVM_REPOSITORY)"; \
 	  git -C "$(SOURCE)" fetch --depth=1 origin "$(LLVM_SOURCE_REVISION)"; \
 	  git -C "$(SOURCE)" checkout --detach FETCH_HEAD; \
+	fi
+	@if [ -d "$(SOURCE)/.git" ]; then \
+	  actual=$$(git -C "$(SOURCE)" rev-parse HEAD); \
+	  test "$$actual" = "$(LLVM_SOURCE_REVISION)" || { \
+	    echo "LLVM source revision $$actual does not match $(LLVM_SOURCE_REVISION)" >&2; exit 1; }; \
 	fi
 
 verify-inputs:

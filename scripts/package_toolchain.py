@@ -26,6 +26,16 @@ def command_version(command: list[str]) -> str:
     return (result.stdout or result.stderr).splitlines()[0].strip()
 
 
+def package_versions(packages: list[str]) -> dict[str, str]:
+    result = subprocess.run(
+        ["dpkg-query", "-W", "-f=${Package}=${Version}\n", *packages],
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+    return dict(line.split("=", 1) for line in result.stdout.splitlines())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--prefix", type=pathlib.Path, required=True)
@@ -94,11 +104,13 @@ def main() -> None:
             "host_build": {
                 "runner": lock["host_build"]["runner"],
                 "container_image": lock["build_container_image"],
+                "apt_snapshot": lock["apt_snapshot"],
                 "clang": command_version(["clang", "--version"]),
                 "lld": command_version(["lld", "--version"]),
                 "cmake": command_version(["cmake", "--version"]),
                 "ninja": command_version(["ninja", "--version"]),
                 "emscripten": command_version(["emcc", "--version"]),
+                "apt_packages": package_versions(lock["host_build"]["apt_packages"]),
             },
             "compiler": {
                 "path": "host/bin/flang",

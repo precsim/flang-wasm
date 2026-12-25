@@ -47,11 +47,13 @@ uploading artifacts. A GitHub Release is created only for a
 `flang-wasm-v*` tag after that same job succeeds. The release contains the
 `.tar.zst` package, checksum, manifest, and qualification report.
 
-`.github/workflows/test.yml` independently builds the Nix package. `flake.lock`
-pins nixpkgs, and the flake packages the exact Emscripten 5.0.7 source against
-LLVM 23. Release CI runs on GitHub-hosted runners inside the digest-pinned Ubuntu
+`.github/workflows/build.yml` also builds the Nix package and requires that check
+to pass before publishing a release. `flake.lock` pins nixpkgs, and the flake
+packages the exact Emscripten 5.0.7 source against LLVM 23. The test workflow
+checks Nix evaluation and qualification scripts. Release CI runs on GitHub-hosted runners inside the digest-pinned Ubuntu
 24.04 image, enforcing Clang 18, CMake 3.28 or newer, Ninja 1.11 or newer, and
 Emscripten 5.0.7. The manifest records the exact resolved host package versions.
+The Ubuntu archive is fixed to snapshot `20261214T000000Z`.
 The Docker convenience build uses that same image digest and a pinned emsdk
 manager revision.
 

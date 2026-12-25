@@ -2,3 +2,5 @@
 /llvm-project
 /result
 /build
+__pycache__/
+*.py[cod]

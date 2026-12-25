@@ -40,7 +40,7 @@
               owner = "emscripten-core";
               repo = "emscripten";
               rev = emscriptenVersion;
-              hash = pkgs.lib.fakeHash;
+              hash = "sha256-EZYjaTja0rojl27UYFbhjHpSBvWu6Vlr6Xe7S+5C4Xc=";
             };
             buildPhase = pkgs.lib.replaceStrings [
               ''sed -i -e "s/EXPECTED_LLVM_VERSION = 23/EXPECTED_LLVM_VERSION = 22/g" tools/shared.py''

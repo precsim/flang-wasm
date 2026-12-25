@@ -7,6 +7,7 @@
   "nixpkgs_revision": "d2459b10f99a84d4807eb2be29a0bb2ff2330323",
   "target_triple": "wasm32-unknown-emscripten",
   "build_container_image": "ubuntu:24.04@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a",
+  "apt_snapshot": "20261214T000000Z",
   "build_configuration": {
     "cmake_build_type": "MinSizeRel",
     "llvm_targets_to_build": ["WebAssembly"],
@@ -22,6 +23,21 @@
     "clang_major": 18,
     "linker": "lld",
     "cmake_minimum": "3.28",
-    "ninja_minimum": "1.11"
+    "ninja_minimum": "1.11",
+    "apt_packages": [
+      "ca-certificates",
+      "clang",
+      "cmake",
+      "curl",
+      "git",
+      "libxml2-dev",
+      "lld",
+      "make",
+      "ninja-build",
+      "python3",
+      "unzip",
+      "zlib1g-dev",
+      "zstd"
+    ]
   }
 }

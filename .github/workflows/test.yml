@@ -1,4 +1,4 @@
-name: Validate Nix toolchain build
+name: Validate toolchain source and Nix evaluation
 
 on:
   pull_request:
@@ -8,6 +8,8 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - 'toolchain.lock.json'
+      - 'scripts/**'
+      - 'test/**'
       - '.github/workflows/test.yml'
   workflow_dispatch:
 
@@ -23,15 +25,10 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544
       - name: Resolve the pinned Nixpkgs source tree
         run: nix flake lock
-      - name: Build the pinned Nix package
-        run: nix build --print-build-logs
-      - name: Record resolved Nix lock for review
-        if: always()
-        run: cat flake.lock
-      - name: Upload resolved Nix lock
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: resolved-flake-lock
-          path: flake.lock
-          if-no-files-found: error
+      - name: Evaluate the pinned Nix package
+        run: nix flake check --no-build
+      - name: Validate scripts and lock metadata
+        run: |
+          bash -n scripts/qualify.sh
+          python3 -m py_compile scripts/package_toolchain.py
+          python3 -m json.tool toolchain.lock.json >/dev/null

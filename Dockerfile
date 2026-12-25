@@ -5,7 +5,8 @@ ARG EMSCRIPTEN_VERSION=5.0.7
 ARG EMSDK_REVISION=8a318c8b9a41a21936328f0fdff3498d46b7b518
 
 # Install prerequisites for building LLVM, R, and webR wasm system libraries
-RUN apt-get update && apt-get -y install --no-install-recommends \
+RUN echo 'APT::Snapshot "20261214T000000Z";' > /etc/apt/apt.conf.d/50snapshot && \
+    apt-get update && apt-get -y install --no-install-recommends \
     build-essential \
     ca-certificates \
     clang \
@@ -49,7 +50,7 @@ COPY Makefile /root/flang-wasm/Makefile
 RUN . /opt/emsdk/emsdk_env.sh && \
     cd /root/flang-wasm && \
     make PREFIX="/opt/flang" FLANG_WASM_CMAKE_VARS="-DCMAKE_C_COMPILER=clang \
-        -DCMAKE_CXX_COMPILER=clang++ -DLLVM_USE_LINKER=lld" && \
+        -DCMAKE_CXX_COMPILER=clang++ -DLLVM_USE_LINKER=lld -DCMAKE_CXX_FLAGS=-DFLANG_WASM32_ABI" && \
     make PREFIX="/opt/flang" install
 
 # Clean up
