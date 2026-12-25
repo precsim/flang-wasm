@@ -89,6 +89,10 @@
               chmod u+rwX -R $(pwd)/.emscripten_cache-${emscriptenPinned.version}
             fi
             export EM_CACHE=$(pwd)/.emscripten_cache-${emscriptenPinned.version}
+            # Emscripten 5.0.7 LLVM 23 does not ship stdatomic.h; use the pinned host Clang 18 header.
+            mkdir -p "$TMPDIR/emscripten-compat-headers"
+            install -m 644 "$(clang -print-resource-dir)/include/stdatomic.h" "$TMPDIR/emscripten-compat-headers/stdatomic.h"
+            export EMCC_CFLAGS="-I$TMPDIR/emscripten-compat-headers"
             echo emscripten cache dir: $EM_CACHE
 
             CMAKE_BUILD_PARALLEL_LEVEL=$NIX_BUILD_CORES make \
@@ -135,6 +139,10 @@
               chmod u+rwX -R $(pwd)/.emscripten_cache-${emscriptenPinned.version}
             fi
             export EM_CACHE=$(pwd)/.emscripten_cache-${emscriptenPinned.version}
+            # Emscripten 5.0.7 LLVM 23 does not ship stdatomic.h; use the pinned host Clang 18 header.
+            mkdir -p "$TMPDIR/emscripten-compat-headers"
+            install -m 644 "$(clang -print-resource-dir)/include/stdatomic.h" "$TMPDIR/emscripten-compat-headers/stdatomic.h"
+            export EMCC_CFLAGS="-I$TMPDIR/emscripten-compat-headers"
             echo emscripten cache dir: $EM_CACHE
           '';
         };

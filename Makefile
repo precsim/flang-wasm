@@ -107,6 +107,7 @@ install: all
 	install -m 755 $(FLANG_BIN) $(HOST)/bin/flang
 	# Copy the SDK tools into the package so EM_LLVM_ROOT remains valid after extraction.
 	cp -aL $(EMSCRIPTEN_LLVM_ROOT)/. $(HOST)/llvm/bin/
+	chmod -R u+w $(HOST)/llvm/bin
 	rm -f $(HOST)/llvm/bin/lld $(HOST)/llvm/bin/wasm-ld
 	install -m 755 $(LLD_BIN) $(HOST)/llvm/bin/lld
 	ln -s lld $(HOST)/llvm/bin/wasm-ld

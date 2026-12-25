@@ -108,6 +108,10 @@ def main() -> None:
             },
             "source_patches": source_patches,
             "emscripten_sdk_version": args.emscripten_version,
+            "emscripten_compatibility": {
+                "stdatomic_header_provider": "host Clang resource headers",
+                "stdatomic_header_sha256": os.environ.get("STDATOMIC_HEADER_SHA256", "not-recorded"),
+            },
             "emsdk_manager_revision": lock["emsdk_manager_revision"],
             "target_triple": args.target,
             "build_configuration": lock["build_configuration"],

@@ -87,6 +87,15 @@ jobs:
           "$EMSDK_ROOT/emsdk" install "$EMSCRIPTEN_VERSION"
           "$EMSDK_ROOT/emsdk" activate "$EMSCRIPTEN_VERSION"
           source "$EMSDK_ROOT/emsdk_env.sh"
+          # LLVM 23 SDK omits the Clang-provided stdatomic.h used by Emscripten libc.
+          # Supply the pinned host Clang 18 header as a narrow include overlay.
+          STDATOMIC_COMPAT_DIR="$RUNNER_TEMP/emscripten-compat-headers"
+          mkdir -p "$STDATOMIC_COMPAT_DIR"
+          STDATOMIC_HEADER="$(clang -print-resource-dir)/include/stdatomic.h"
+          test -s "$STDATOMIC_HEADER"
+          install -m 644 "$STDATOMIC_HEADER" "$STDATOMIC_COMPAT_DIR/stdatomic.h"
+          printf "STDATOMIC_HEADER_SHA256=%s\n" "$(sha256sum "$STDATOMIC_HEADER" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+          printf "EMCC_CFLAGS=-I%s\n" "$STDATOMIC_COMPAT_DIR" >> "$GITHUB_ENV"
           # An empty EM_CONFIG makes em-config resolve the config path to '.';
           # leave it unset so Emscripten uses its standard per-user config.
           unset EM_CONFIG
