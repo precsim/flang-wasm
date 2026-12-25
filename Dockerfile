@@ -51,6 +51,9 @@ RUN ./emsdk install "${EMSCRIPTEN_VERSION}" && \
 COPY Makefile /root/flang-wasm/Makefile
 COPY patches/ /root/flang-wasm/patches/
 RUN . /opt/emsdk/emsdk_env.sh && unset EM_CONFIG && \
+    mkdir -p /opt/emscripten-compat-headers && \
+    install -m 644 "$(clang -print-resource-dir)/include/stdatomic.h" /opt/emscripten-compat-headers/stdatomic.h && \
+    export EMCC_CFLAGS="-I/opt/emscripten-compat-headers" && \
     export EM_CACHE=/root/.emscripten_cache && mkdir -p "$EM_CACHE" && \
     cd /root/flang-wasm && \
     make PREFIX="/opt/flang" FLANG_WASM_CMAKE_VARS="-DCMAKE_C_COMPILER=clang \
@@ -59,6 +62,9 @@ RUN . /opt/emsdk/emsdk_env.sh && unset EM_CONFIG && \
 
 # Clean up
 RUN . /opt/emsdk/emsdk_env.sh && unset EM_CONFIG && \
+    mkdir -p /opt/emscripten-compat-headers && \
+    install -m 644 "$(clang -print-resource-dir)/include/stdatomic.h" /opt/emscripten-compat-headers/stdatomic.h && \
+    export EMCC_CFLAGS="-I/opt/emscripten-compat-headers" && \
     export EM_CACHE=/root/.emscripten_cache && emcc --clear-cache
 RUN rm -rf /root/flang-wasm /opt/emsdk/downloads/*
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
@@ -67,5 +73,6 @@ RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 FROM $BASE
 ENV DEBIAN_FRONTEND=noninteractive TZ=UTC
 COPY --from=0 / /
+ENV EMCC_CFLAGS="-I/opt/flang/host/include/clang-compat"
 SHELL ["/bin/bash", "-c"]
 

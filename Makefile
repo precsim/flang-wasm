@@ -60,6 +60,7 @@ download:
 verify-inputs:
 	@echo "CMake executable: $(CMAKE_BIN)"
 	@test -x "$(CMAKE_BIN)"
+	@test -s "$(shell clang -print-resource-dir)/include/stdatomic.h"
 	@command -v emcc >/dev/null
 	@command -v em-config >/dev/null
 	@command -v emcmake >/dev/null
@@ -105,6 +106,7 @@ wasm-runtime: flang
 install: all
 	mkdir -p $(HOST)/bin $(HOST)/llvm/bin $(HOST)/include/flang $(WASM)/lib
 	install -m 755 $(FLANG_BIN) $(HOST)/bin/flang
+	install -D -m 644 "$$(clang -print-resource-dir)/include/stdatomic.h" $(HOST)/include/clang-compat/stdatomic.h
 	# Copy the SDK tools into the package so EM_LLVM_ROOT remains valid after extraction.
 	cp -aL $(EMSCRIPTEN_LLVM_ROOT)/. $(HOST)/llvm/bin/
 	chmod -R u+w $(HOST)/llvm/bin

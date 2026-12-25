@@ -53,9 +53,10 @@ def main() -> None:
     compiler = prefix / "host/bin/flang"
     linker = prefix / "host/llvm/bin/wasm-ld"
     runtime = prefix / "wasm/lib/libFortranRuntime.a"
+    stdatomic_header = prefix / "host/include/clang-compat/stdatomic.h"
     modules = sorted((prefix / "host/include/flang").glob("*.mod"))
     report = args.qualification_report.resolve()
-    for required in (compiler, linker, runtime, report):
+    for required in (compiler, linker, runtime, report, stdatomic_header):
         if not required.is_file():
             raise SystemExit(f"required package input missing: {required}")
     if not os.access(compiler, os.X_OK) or not os.access(linker, os.X_OK):
@@ -67,6 +68,10 @@ def main() -> None:
         raise SystemExit("qualification report does not contain the required pass marker")
 
     lock = json.loads(args.lock.read_text(encoding="utf-8"))
+    recorded_header_hash = os.environ.get("STDATOMIC_HEADER_SHA256")
+    if recorded_header_hash and sha256(stdatomic_header) != recorded_header_hash:
+        raise SystemExit("packaged stdatomic.h does not match the pinned host Clang header")
+
     if lock["llvm_revision"] != args.llvm_revision:
         raise SystemExit("requested LLVM revision does not match toolchain.lock.json")
     if lock["emscripten_version"] != args.emscripten_version:
@@ -110,7 +115,7 @@ def main() -> None:
             "emscripten_sdk_version": args.emscripten_version,
             "emscripten_compatibility": {
                 "stdatomic_header_provider": "host Clang resource headers",
-                "stdatomic_header_sha256": os.environ.get("STDATOMIC_HEADER_SHA256", "not-recorded"),
+                "stdatomic_header_sha256": sha256(stdatomic_header),
             },
             "emsdk_manager_revision": lock["emsdk_manager_revision"],
             "target_triple": args.target,

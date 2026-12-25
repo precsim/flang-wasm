@@ -18,6 +18,8 @@ it does not follow the moving `wasm` branch. The Nix flake uses the same LLVM
 revision and the checked-in `flake.lock` pins nixpkgs. Both builds require
 Emscripten 5.0.7 and target `wasm32-unknown-emscripten`.
 
+Emscripten 5.0.7's bundled LLVM 23 does not include the `stdatomic.h` header used by Emscripten libc. The pinned Clang 18 host resource header is supplied through a narrow `EMCC_CFLAGS` include overlay; its SHA-256 is recorded in the release manifest. The package carries that header at `host/include/clang-compat/stdatomic.h`; consumers set `EMCC_CFLAGS` to include this directory.
+
 The checked-in wasm32 ABI patch specializes `iso_c_binding` for Emscripten's
 ILP32 data model (`long`, `size_t`, and pointer-sized kinds). Make applies
 the patch idempotently and Nix applies the same patch with `applyPatches`; its
