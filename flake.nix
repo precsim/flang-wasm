@@ -30,10 +30,8 @@
       # Helper to provide system-specific attributes
       forAllSystems = f:
         nixpkgs.lib.genAttrs allSystems (system:
-          f {
+          let
             pkgs = import nixpkgs { inherit system; };
-            inherit system;
-
             flang-source = pkgs.applyPatches {
               src = pkgs.fetchgit {
                 url = "https://github.com/r-wasm/llvm-project";
@@ -42,7 +40,7 @@
               };
               patches = [ ./patches/0001-wasm32-iso-c-binding-abi.patch ];
             };
-          });
+          in f { inherit pkgs system flang-source; });
 
     in {
       packages = forAllSystems ({ pkgs, flang-source, ... }:
