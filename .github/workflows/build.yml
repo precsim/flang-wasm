@@ -145,6 +145,14 @@ jobs:
           name: flang-wasm-linux-x86_64-${{ github.sha }}
           path: release-assets
 
+      - name: Verify release checksum and manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release-assets
+          sha256sum -c flang-wasm-linux-x86_64.tar.zst.sha256
+          python3 -c 'import json, os; m=json.load(open("manifest.json")); assert m["target_triple"] == "wasm32-unknown-emscripten"; assert m["toolchain_version"] == os.environ["TAG"]'
+
       - name: Publish GitHub Release after qualification
         env:
           GH_TOKEN: ${{ github.token }}
@@ -156,4 +164,5 @@ jobs:
             release-assets/manifest.json \
             release-assets/qualification-report.txt \
             --title "Flang WASM $TAG" \
+            --verify-tag \
             --notes "Qualified LLVM Flang toolchain for wasm32-unknown-emscripten. See manifest.json and qualification-report.txt for build inputs and ABI/runtime results."

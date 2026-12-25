@@ -98,6 +98,7 @@ def main() -> None:
                 "commit": args.llvm_revision,
             },
             "emscripten_sdk_version": args.emscripten_version,
+            "emsdk_manager_revision": lock["emsdk_manager_revision"],
             "target_triple": args.target,
             "build_configuration": lock["build_configuration"],
             "nix_build_validation": {"nixpkgs_revision": lock["nixpkgs_revision"]},
