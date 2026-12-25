@@ -9,6 +9,21 @@
     let
       llvmRevision = "c2d615152b29ddd6efab74ed8be773078d3f9595";
       emscriptenVersion = "5.0.7";
+      emscriptenFor = pkgs:
+        (pkgs.emscripten.override {
+          llvmPackages = pkgs.llvmPackages_23;
+        }).overrideAttrs (old: {
+          version = emscriptenVersion;
+          src = pkgs.fetchFromGitHub {
+            owner = "emscripten-core";
+            repo = "emscripten";
+            rev = emscriptenVersion;
+            hash = "sha256-EZYjaTja0rojl27UYFbhjHpSBvWu6Vlr6Xe7S+5C4Xc=";
+          };
+          buildPhase = pkgs.lib.replaceStrings [
+            ''sed -i -e "s/EXPECTED_LLVM_VERSION = 23/EXPECTED_LLVM_VERSION = 22/g" tools/shared.py''
+          ] [ "true" ] old.buildPhase;
+        });
       allSystems =
         [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
 
@@ -28,24 +43,7 @@
 
     in {
       packages = forAllSystems ({ pkgs, flang-source, ... }:
-        let
-          # Nixpkgs 26.05 carries the same 5.0.x npm lockfile, but packages
-          # Emscripten 5.0.6 against LLVM 22. Reuse its packaging and npm
-          # dependency derivation while pinning the 5.0.7 source and LLVM 23.
-          emscriptenPinned = (pkgs.emscripten.override {
-            llvmPackages = pkgs.llvmPackages_23;
-          }).overrideAttrs (old: {
-            version = emscriptenVersion;
-            src = pkgs.fetchFromGitHub {
-              owner = "emscripten-core";
-              repo = "emscripten";
-              rev = emscriptenVersion;
-              hash = "sha256-EZYjaTja0rojl27UYFbhjHpSBvWu6Vlr6Xe7S+5C4Xc=";
-            };
-            buildPhase = pkgs.lib.replaceStrings [
-              ''sed -i -e "s/EXPECTED_LLVM_VERSION = 23/EXPECTED_LLVM_VERSION = 22/g" tools/shared.py''
-            ] [ "true" ] old.buildPhase;
-          });
+        let emscriptenPinned = emscriptenFor pkgs;
         in
         assert emscriptenPinned.version == emscriptenVersion;
         {
@@ -74,11 +72,11 @@
           dontConfigure = true;
 
           buildPhase = ''
-            if [ ! -d $(pwd)/.emscripten_cache-${pkgs.emscripten.version} ]; then
-              cp -R ${pkgs.emscripten}/share/emscripten/cache/ $(pwd)/.emscripten_cache-${pkgs.emscripten.version}
-              chmod u+rwX -R $(pwd)/.emscripten_cache-${pkgs.emscripten.version}
+            if [ ! -d $(pwd)/.emscripten_cache-${emscriptenPinned.version} ]; then
+              cp -R ${emscriptenPinned}/share/emscripten/cache/ $(pwd)/.emscripten_cache-${emscriptenPinned.version}
+              chmod u+rwX -R $(pwd)/.emscripten_cache-${emscriptenPinned.version}
             fi
-            export EM_CACHE=$(pwd)/.emscripten_cache-${pkgs.emscripten.version}
+            export EM_CACHE=$(pwd)/.emscripten_cache-${emscriptenPinned.version}
             echo emscripten cache dir: $EM_CACHE
 
             CMAKE_BUILD_PARALLEL_LEVEL=$NIX_BUILD_CORES make \
@@ -96,7 +94,9 @@
       });
 
       # Development environment output
-      devShells = forAllSystems ({ pkgs, system, ... }: {
+      devShells = forAllSystems ({ pkgs, system, ... }:
+        let emscriptenPinned = emscriptenFor pkgs;
+        in {
         default = pkgs.mkShell {
 
           # Get the nativeBuildInputs from packages.default
@@ -118,11 +118,11 @@
           # widespread use, we'll be able to use
           # https://github.com/NixOS/nix/issues/8034
           shellHook = ''
-            if [ ! -d $(pwd)/.emscripten_cache-${pkgs.emscripten.version} ]; then
-              cp -R ${pkgs.emscripten}/share/emscripten/cache/ $(pwd)/.emscripten_cache-${pkgs.emscripten.version}
-              chmod u+rwX -R $(pwd)/.emscripten_cache-${pkgs.emscripten.version}
+            if [ ! -d $(pwd)/.emscripten_cache-${emscriptenPinned.version} ]; then
+              cp -R ${emscriptenPinned}/share/emscripten/cache/ $(pwd)/.emscripten_cache-${emscriptenPinned.version}
+              chmod u+rwX -R $(pwd)/.emscripten_cache-${emscriptenPinned.version}
             fi
-            export EM_CACHE=$(pwd)/.emscripten_cache-${pkgs.emscripten.version}
+            export EM_CACHE=$(pwd)/.emscripten_cache-${emscriptenPinned.version}
             echo emscripten cache dir: $EM_CACHE
           '';
         };

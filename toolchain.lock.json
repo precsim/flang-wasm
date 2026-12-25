@@ -36,6 +36,7 @@
       "ninja-build",
       "python3",
       "unzip",
+      "xz-utils",
       "zlib1g-dev",
       "zstd"
     ]
