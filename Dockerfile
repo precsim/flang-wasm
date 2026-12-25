@@ -5,7 +5,8 @@ ARG EMSCRIPTEN_VERSION=5.0.7
 ARG EMSDK_REVISION=8a318c8b9a41a21936328f0fdff3498d46b7b518
 
 # Install prerequisites for building LLVM, R, and webR wasm system libraries
-RUN echo 'APT::Snapshot "20261214T000000Z";' > /etc/apt/apt.conf.d/50snapshot && \
+RUN apt-get update && apt-get -y install --no-install-recommends ca-certificates && \
+    echo 'APT::Snapshot "20261214T000000Z";' > /etc/apt/apt.conf.d/50snapshot && \
     apt-get update && apt-get -y install --no-install-recommends \
     build-essential \
     ca-certificates \

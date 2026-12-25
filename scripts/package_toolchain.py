@@ -110,6 +110,7 @@ def main() -> None:
                 "cmake": command_version(["cmake", "--version"]),
                 "ninja": command_version(["ninja", "--version"]),
                 "emscripten": command_version(["emcc", "--version"]),
+                "bootstrap_packages": package_versions(lock["host_build"]["bootstrap_packages"]),
                 "apt_packages": package_versions(lock["host_build"]["apt_packages"]),
             },
             "compiler": {

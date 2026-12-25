@@ -24,8 +24,8 @@
     "linker": "lld",
     "cmake_minimum": "3.28",
     "ninja_minimum": "1.11",
+    "bootstrap_packages": ["ca-certificates"],
     "apt_packages": [
-      "ca-certificates",
       "clang",
       "cmake",
       "curl",

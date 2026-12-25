@@ -48,10 +48,12 @@ jobs:
     steps:
       - name: Install checkout and build prerequisites
         run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates
           echo 'APT::Snapshot "20261214T000000Z";' > /etc/apt/apt.conf.d/50snapshot
           apt-get update
           apt-get install -y --no-install-recommends \
-            git ca-certificates curl clang lld cmake ninja-build make \
+            git curl clang lld cmake ninja-build make \
             libxml2-dev zlib1g-dev python3 zstd unzip
 
       - name: Check out source
