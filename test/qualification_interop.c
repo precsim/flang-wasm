@@ -9,6 +9,9 @@ _Static_assert(sizeof(double) == 8, "double precision ABI must be 64-bit");
 _Static_assert(sizeof(void *) == 4, "target pointers must be wasm32");
 _Static_assert(sizeof(size_t) == 4, "size_t must be 32-bit on wasm32");
 _Static_assert(sizeof(long) == 4, "long must be 32-bit in the Emscripten ABI");
+_Static_assert(sizeof(unsigned long) == 4, "unsigned long must be 32-bit in the Emscripten ABI");
+_Static_assert(sizeof(intptr_t) == 4, "intptr_t must be 32-bit on wasm32");
+_Static_assert(sizeof(ptrdiff_t) == 4, "ptrdiff_t must be 32-bit on wasm32");
 _Static_assert(sizeof(uintmax_t) == 8, "uintmax_t must be 64-bit in the Emscripten ABI");
 
 extern int32_t fortran_entry(int32_t value);

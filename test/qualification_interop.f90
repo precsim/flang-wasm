@@ -13,7 +13,8 @@ contains
   integer(c_int32_t) function fortran_entry(value) bind(C, name="fortran_entry")
     integer(c_int32_t), value, intent(in) :: value
     if (storage_size(0_c_size_t) /= 32 .or. storage_size(0_c_long) /= 32 .or. &
-        storage_size(0_c_unsigned_long) /= 32 .or. &
+        storage_size(0_c_unsigned_long) /= 32 .or. storage_size(0_c_intptr_t) /= 32 .or. &
+        storage_size(0_c_ptrdiff_t) /= 32 .or. &
         storage_size(0_c_uintmax_t) /= 64) then
       fortran_entry = -1_c_int32_t
       return
