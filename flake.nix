@@ -83,6 +83,7 @@
           dontConfigure = true;
 
           buildPhase = ''
+            unset EM_CONFIG
             if [ ! -d $(pwd)/.emscripten_cache-${emscriptenPinned.version} ]; then
               cp -R ${emscriptenPinned}/share/emscripten/cache/ $(pwd)/.emscripten_cache-${emscriptenPinned.version}
               chmod u+rwX -R $(pwd)/.emscripten_cache-${emscriptenPinned.version}
