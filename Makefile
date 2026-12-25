@@ -2,6 +2,7 @@ ROOT ?= $(abspath .)
 BUILD ?= $(ROOT)/build
 SOURCE ?= $(ROOT)/llvm-project
 PREFIX ?= $(ROOT)
+CMAKE_BIN := $(shell command -v cmake)
 
 HOST = $(PREFIX)/host
 WASM = $(PREFIX)/wasm
@@ -15,8 +16,8 @@ EMSCRIPTEN_VERSION ?= 5.0.7
 FLANG_BIN = $(BUILD)/bin/flang
 LLD_BIN = $(BUILD)/bin/lld
 FLANG_INCLUDE = $(BUILD)/include/flang
-EMSCRIPTEN_LLVM_ROOT = $(shell em-config LLVM_ROOT)
-export EM_LLVM_ROOT = $(EMSCRIPTEN_LLVM_ROOT)
+EMSCRIPTEN_LLVM_ROOT := $(shell env -u EM_LLVM_ROOT em-config LLVM_ROOT)
+export EM_LLVM_ROOT := $(EMSCRIPTEN_LLVM_ROOT)
 RUNTIME_BUILD = $(BUILD)/runtimes
 
 FLANG_WASM_CMAKE_VARS ?= -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DLLVM_USE_LINKER=lld -DCMAKE_CXX_FLAGS=-DFLANG_WASM32_ABI
@@ -57,6 +58,8 @@ download:
 	fi
 
 verify-inputs:
+	@echo "CMake executable: $(CMAKE_BIN)"
+	@test -x "$(CMAKE_BIN)"
 	@command -v emcc >/dev/null
 	@command -v em-config >/dev/null
 	@command -v emcmake >/dev/null
@@ -74,7 +77,7 @@ verify-inputs:
 
 .PHONY: configure-flang
 configure-flang: download
-	cmake -G Ninja -S $(SOURCE)/llvm -B $(BUILD) \
+	$(CMAKE_BIN) -G Ninja -S $(SOURCE)/llvm -B $(BUILD) \
 	  -DCMAKE_INSTALL_PREFIX=$(HOST) \
 	  -DCMAKE_BUILD_TYPE=MinSizeRel \
 	  -DLLVM_DEFAULT_TARGET_TRIPLE="$(TARGET)" \
@@ -85,10 +88,10 @@ configure-flang: download
 	  $(FLANG_WASM_CMAKE_VARS)
 
 flang: configure-flang
-	cmake --build $(BUILD) --target flang lld --parallel $(or $(CMAKE_BUILD_PARALLEL_LEVEL),2)
+	$(CMAKE_BIN) --build $(BUILD) --target flang lld --parallel $(or $(CMAKE_BUILD_PARALLEL_LEVEL),2)
 
 wasm-runtime: flang
-	emcmake cmake -G Ninja -S $(SOURCE)/runtimes -B $(RUNTIME_BUILD) \
+	emcmake $(CMAKE_BIN) -G Ninja -S $(SOURCE)/runtimes -B $(RUNTIME_BUILD) \
 	  -DCMAKE_BUILD_TYPE=MinSizeRel \
 	  -DLLVM_BINARY_DIR=$(BUILD) \
 	  -DLLVM_ENABLE_RUNTIMES=flang-rt \
@@ -97,7 +100,7 @@ wasm-runtime: flang
 	  -DCMAKE_Fortran_COMPILER_WORKS=YES \
 	  -DFLANG_RT_INCLUDE_TESTS=OFF \
 	  -DFLANG_RT_FORTRAN_MODULES=ON
-	cmake --build $(RUNTIME_BUILD) --parallel $(or $(CMAKE_BUILD_PARALLEL_LEVEL),2)
+	$(CMAKE_BIN) --build $(RUNTIME_BUILD) --parallel $(or $(CMAKE_BUILD_PARALLEL_LEVEL),2)
 
 install: all
 	mkdir -p $(HOST)/bin $(HOST)/llvm/bin $(HOST)/include/flang $(WASM)/lib
