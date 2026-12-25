@@ -1,7 +1,8 @@
-ARG BASE=ubuntu:26.04
+ARG BASE=ubuntu:24.04@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
 FROM $BASE
 ENV DEBIAN_FRONTEND=noninteractive TZ=UTC
 ARG EMSCRIPTEN_VERSION=5.0.7
+ARG EMSDK_REVISION=8a318c8b9a41a21936328f0fdff3498d46b7b518
 
 # Install prerequisites for building LLVM, R, and webR wasm system libraries
 RUN apt-get update && apt-get -y install --no-install-recommends \
@@ -37,7 +38,8 @@ RUN apt-get update && apt-get -y install --no-install-recommends \
     wget
 
 # Install emsdk
-RUN git clone --depth=1 https://github.com/emscripten-core/emsdk.git /opt/emsdk
+RUN git clone https://github.com/emscripten-core/emsdk.git /opt/emsdk && \
+    git -C /opt/emsdk checkout --detach "${EMSDK_REVISION}"
 WORKDIR /opt/emsdk
 RUN ./emsdk install "${EMSCRIPTEN_VERSION}" && \
     ./emsdk activate "${EMSCRIPTEN_VERSION}"

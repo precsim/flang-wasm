@@ -2,11 +2,13 @@
   description = "LLVM Flang for WebAssembly";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11";
+    nixpkgs.url = "github:nixos/nixpkgs/d2459b10f99a84d4807eb2be29a0bb2ff2330323";
   };
 
   outputs = { self, nixpkgs }:
     let
+      llvmRevision = "c2d615152b29ddd6efab74ed8be773078d3f9595";
+      emscriptenVersion = "5.0.7";
       allSystems =
         [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
 
@@ -19,14 +21,34 @@
 
             flang-source = nixpkgs.legacyPackages.${system}.fetchgit {
               url = "https://github.com/r-wasm/llvm-project";
-              # This is the tip of the wasm branch.
-              rev = "c2d615152b29ddd6efab74ed8be773078d3f9595";
+              rev = llvmRevision;
               hash = "sha256-JUcyNRL+yVw5n3HqPdFFEQFB7VnV9vyaziN57dd8h+w=";
             };
           });
 
     in {
-      packages = forAllSystems ({ pkgs, flang-source, ... }: {
+      packages = forAllSystems ({ pkgs, flang-source, ... }:
+        let
+          # Nixpkgs 26.05 carries the same 5.0.x npm lockfile, but packages
+          # Emscripten 5.0.6 against LLVM 22. Reuse its packaging and npm
+          # dependency derivation while pinning the 5.0.7 source and LLVM 23.
+          emscriptenPinned = (pkgs.emscripten.override {
+            llvmPackages = pkgs.llvmPackages_23;
+          }).overrideAttrs (old: {
+            version = emscriptenVersion;
+            src = pkgs.fetchFromGitHub {
+              owner = "emscripten-core";
+              repo = "emscripten";
+              rev = emscriptenVersion;
+              hash = pkgs.lib.fakeHash;
+            };
+            buildPhase = pkgs.lib.replaceStrings [
+              ''sed -i -e "s/EXPECTED_LLVM_VERSION = 23/EXPECTED_LLVM_VERSION = 22/g" tools/shared.py''
+            ] [ "true" ] old.buildPhase;
+          });
+        in
+        assert emscriptenPinned.version == emscriptenVersion;
+        {
         default = pkgs.stdenv.mkDerivation {
           name = "flang-wasm";
           src = self;
@@ -34,13 +56,16 @@
           nativeBuildInputs = with pkgs; [
             cacert # Needed for git clone to work on https repos
             cmake
-            emscripten
+            emscriptenPinned
             git
             libxml2
             llvmPackages_18.bintools
             llvmPackages_18.clang
             ninja
+            nodejs
             python3
+            gnutar
+            zstd
             zlib
           ];
 
@@ -58,12 +83,14 @@
 
             CMAKE_BUILD_PARALLEL_LEVEL=$NIX_BUILD_CORES make \
               SOURCE=${flang-source} \
+              LLVM_SOURCE_REVISION=${llvmRevision} \
+              EMSCRIPTEN_VERSION=${emscriptenVersion} \
               PREFIX=$out \
-              FLANG_WASM_CMAKE_VARS="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DLLVM_USE_LINKER=lld"
+              FLANG_WASM_CMAKE_VARS="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DLLVM_USE_LINKER=lld -DCMAKE_CXX_FLAGS=-DFLANG_WASM32_ABI"
           '';
 
           installPhase = ''
-            make SOURCE=${flang-source} PREFIX=$out install
+            make SOURCE=${flang-source} LLVM_SOURCE_REVISION=${llvmRevision} EMSCRIPTEN_VERSION=${emscriptenVersion} PREFIX=$out install
           '';
         };
       });
@@ -76,7 +103,7 @@
           inputsFrom = [ self.packages.${system}.default ];
 
           # Any additional Nix packages provided in the environment
-          packages = with pkgs; [ ];
+          packages = with pkgs; [ nodejs python3 gnutar zstd ];
 
           # This is a workaround for nix emscripten cache directory not being
           # writable. Borrowed from:
