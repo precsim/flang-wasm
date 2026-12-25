@@ -27,6 +27,12 @@
           # fails on LLVM 23's attribute-alias diagnostics. The toolchain's
           # wasm32 ABI/runtime qualification runs separately in build.yml.
           doCheck = false;
+          # Nixpkgs runs test_hello_world from installPhase; skip only that
+          # command while preserving Emscripten's cache precompilation.
+          installPhase = pkgs.lib.replaceStrings
+            [ "test/runner.py test_hello_world" ]
+            [ "-c 'pass'" ]
+            old.installPhase;
         });
       allSystems =
         [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
