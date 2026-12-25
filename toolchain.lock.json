@@ -5,7 +5,7 @@
   "patches": [
     {
       "path": "patches/0001-wasm32-iso-c-binding-abi.patch",
-      "sha256": "a6fead3006f059bdc68c79df6c732b456997ab41e3575e49aaa6c2a35dc38387"
+      "sha256": "694c6f9d7157b3f51b564a33b412dc2d1c05a0c1f91a8d28766c40ee6487b163"
     }
   ],
   "emscripten_version": "5.0.7",
