@@ -71,6 +71,7 @@ jobs:
       - name: Install the pinned Emscripten SDK
         env:
           EMSDK_ROOT: ${{ runner.temp }}/emsdk
+        shell: bash
         run: |
           EMSDK_REVISION="$(python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["emsdk_manager_revision"])')"
           EMSCRIPTEN_VERSION="$(python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["emscripten_version"])')"
