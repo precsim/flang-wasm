@@ -1,40 +1,182 @@
-name: Build and publish flang-wasm
+name: Build, qualify, and publish Flang WASM toolchain
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: ['main', 'dev']
+    branches: [main]
+    tags: ['flang-wasm-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flang-wasm-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-publish-docker:
-    runs-on: self-hosted
-    permissions:
-      contents: read
-      packages: write
+  nix-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Log in to the GitHub Container registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract metadata for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-      - name: Build and publish Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-  build-nix:
-    runs-on: self-hosted
-    steps:
-      - uses: actions/checkout@v4
-      - uses: DeterminateSystems/nix-installer-action@main
-      - name: Build Nix package
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install pinned Nix build environment
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544
+
+      - name: Resolve the pinned Nixpkgs source tree
+        run: nix flake lock
+
+      - name: Build the pinned Nix package
         run: nix build --print-build-logs
+
+      - name: Upload resolved Nix lock for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: resolved-flake-lock-${{ github.sha }}
+          path: flake.lock
+          if-no-files-found: error
+
+  build-and-qualify:
+    runs-on: ubuntu-24.04
+    container:
+      image: ubuntu:24.04@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
+    timeout-minutes: 360
+    steps:
+      - name: Install checkout and build prerequisites
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates
+          echo 'APT::Snapshot "20261214T000000Z";' > /etc/apt/apt.conf.d/50snapshot
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git curl clang lld cmake ninja-build make \
+            libxml2-dev zlib1g-dev python3 zstd unzip xz-utils
+
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Restore pinned LLVM build cache
+        uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: |
+            ${{ runner.temp }}/emsdk
+            ${{ runner.temp }}/llvm-project
+            ${{ runner.temp }}/flang-build
+          key: flang-wasm-${{ runner.os }}-${{ hashFiles('toolchain.lock.json', 'flake.lock', 'flake.nix', 'Makefile') }}
+
+      - name: Install the pinned Emscripten SDK
+        env:
+          EMSDK_ROOT: ${{ runner.temp }}/emsdk
+        shell: bash
+        run: |
+          EMSDK_REVISION="$(python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["emsdk_manager_revision"])')"
+          EMSCRIPTEN_VERSION="$(python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["emscripten_version"])')"
+          mkdir -p "$EMSDK_ROOT"
+          git -C "$EMSDK_ROOT" init
+          if git -C "$EMSDK_ROOT" remote get-url origin >/dev/null 2>&1; then
+            git -C "$EMSDK_ROOT" remote set-url origin https://github.com/emscripten-core/emsdk.git
+          else
+            git -C "$EMSDK_ROOT" remote add origin https://github.com/emscripten-core/emsdk.git
+          fi
+          git -C "$EMSDK_ROOT" fetch --depth=1 origin "$EMSDK_REVISION"
+          git -C "$EMSDK_ROOT" checkout --detach FETCH_HEAD
+          "$EMSDK_ROOT/emsdk" install "$EMSCRIPTEN_VERSION"
+          "$EMSDK_ROOT/emsdk" activate "$EMSCRIPTEN_VERSION"
+          source "$EMSDK_ROOT/emsdk_env.sh"
+          # LLVM 23 SDK omits the Clang-provided stdatomic.h used by Emscripten libc.
+          # Supply the pinned host Clang 18 header as a narrow include overlay.
+          STDATOMIC_COMPAT_DIR="$RUNNER_TEMP/emscripten-compat-headers"
+          mkdir -p "$STDATOMIC_COMPAT_DIR"
+          STDATOMIC_HEADER="$(clang -print-resource-dir)/include/stdatomic.h"
+          test -s "$STDATOMIC_HEADER"
+          install -m 644 "$STDATOMIC_HEADER" "$STDATOMIC_COMPAT_DIR/stdatomic.h"
+          printf "STDATOMIC_HEADER_SHA256=%s\n" "$(sha256sum "$STDATOMIC_HEADER" | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+          printf "EMCC_CFLAGS=-I%s\n" "$STDATOMIC_COMPAT_DIR" >> "$GITHUB_ENV"
+          # An empty EM_CONFIG makes em-config resolve the config path to '.';
+          # leave it unset so Emscripten uses its standard per-user config.
+          unset EM_CONFIG
+          EM_CACHE="$RUNNER_TEMP/emscripten-cache"
+          mkdir -p "$EM_CACHE"
+          printf 'EMSDK=%s\n' "$EMSDK" >> "$GITHUB_ENV"
+          printf 'EM_CACHE=%s\n' "$EM_CACHE" >> "$GITHUB_ENV"
+          printf '%s\n' "$(dirname "$(command -v emcc)")" "$(dirname "$(command -v node)")" >> "$GITHUB_PATH"
+
+      - name: Build, install, and qualify compiler/runtime
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 4
+          SOURCE: ${{ runner.temp }}/llvm-project
+          BUILD: ${{ runner.temp }}/flang-build
+          PREFIX: ${{ runner.temp }}/flang-install
+          FLANG_PREFIX: ${{ runner.temp }}/flang-install
+          QUALIFICATION_REPORT: ${{ runner.temp }}/qualification-report.txt
+        run: |
+          make download
+          make install
+          bash scripts/qualify.sh
+
+      - name: Package toolchain, manifest, provenance, and checksums
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_WORKFLOW: ${{ github.workflow }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          else
+            VERSION="snapshot-${GITHUB_SHA::12}"
+          fi
+          python3 scripts/package_toolchain.py \
+            --prefix "$RUNNER_TEMP/flang-install" \
+            --output "$RUNNER_TEMP/flang-package" \
+            --version "$VERSION" \
+            --llvm-revision "$(python3 -c 'import json; print(json.load(open("toolchain.lock.json"))["llvm_revision"])')" \
+            --emscripten-version 5.0.7 \
+            --qualification-report "$RUNNER_TEMP/qualification-report.txt"
+
+      - name: Upload qualified toolchain artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flang-wasm-linux-x86_64-${{ github.sha }}
+          path: ${{ runner.temp }}/flang-package/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/flang-wasm-v')
+    needs: [build-and-qualify, nix-build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download qualified toolchain artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: flang-wasm-linux-x86_64-${{ github.sha }}
+          path: release-assets
+
+      - name: Verify release checksum and manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release-assets
+          sha256sum -c flang-wasm-linux-x86_64.tar.zst.sha256
+          python3 -c 'import json, os; m=json.load(open("manifest.json")); assert m["target_triple"] == "wasm32-unknown-emscripten"; assert m["toolchain_version"] == os.environ["TAG"]'
+
+      - name: Publish GitHub Release after qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            release-assets/flang-wasm-linux-x86_64.tar.zst \
+            release-assets/flang-wasm-linux-x86_64.tar.zst.sha256 \
+            release-assets/manifest.json \
+            release-assets/qualification-report.txt \
+            --title "Flang WASM $TAG" \
+            --verify-tag \
+            --notes "Qualified LLVM Flang toolchain for wasm32-unknown-emscripten. See manifest.json and qualification-report.txt for build inputs and ABI/runtime results."

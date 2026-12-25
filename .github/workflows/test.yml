@@ -1,29 +1,35 @@
-name: Build flang-wasm
+name: Validate toolchain source and Nix evaluation
 
 on:
   pull_request:
-    branches:
-      - "main"
-      - "dev"
+    branches: [main]
+    paths:
+      - 'Makefile'
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'toolchain.lock.json'
+      - 'patches/**'
+      - 'scripts/**'
+      - 'test/**'
+      - '.github/workflows/test.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build-docker:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+  nix-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Build Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          load: true
-  build-nix:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: DeterminateSystems/nix-installer-action@main
-      - name: Build Nix package
-        run: nix build --print-build-logs
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544
+      - name: Resolve the pinned Nixpkgs source tree
+        run: nix flake lock
+      - name: Evaluate the pinned Nix package
+        run: nix flake check --no-build
+      - name: Validate scripts and lock metadata
+        run: |
+          bash -n scripts/qualify.sh
+          python3 -m py_compile scripts/package_toolchain.py
+          python3 -m json.tool toolchain.lock.json >/dev/null
